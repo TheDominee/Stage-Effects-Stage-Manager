@@ -2440,14 +2440,6 @@
   var lineupOpenStored = loadJSON('sm_crew_lineup_open', null);
   var lineupOpen = (lineupOpenStored === null) ? (window.innerWidth >= 560) : !!lineupOpenStored;
   var lineupHasData = false;
-  // The pull-tab and the panel occupy the same left-edge spot, so the tab is
-  // only ever shown while the panel is CLOSED (closing the open panel is the
-  // header's own × button) -- otherwise the tab would sit underneath the
-  // open panel, invisible and still intercepting clicks meant for it.
-  function updateLineupToggleVisibility(){
-    if(!el.lineupToggleBtn) return;
-    el.lineupToggleBtn.style.display = (lineupHasData && !lineupOpen) ? 'flex' : 'none';
-  }
   // The countdown/act name are deliberately sized to use most of the
   // viewport (see fitOverflow() below) and only ever shrink from whatever
   // size they're CURRENTLY at, never grow back on their own -- so opening
@@ -2458,13 +2450,33 @@
   function resetFitText(){
     [el.actName, el.countdown, el.nextLine].forEach(function(e){ if(e) e.style.fontSize = ''; });
   }
-  function applyLineupOpen(){
+  // Single source of truth for what's on screen, recomputed from the two
+  // independent flags every time either changes, rather than toggling DOM
+  // classes ad hoc in multiple places -- that's what previously let them
+  // drift out of sync (lineupOpen staying true in memory while the panel's
+  // own 'open' class had been forced off elsewhere), which is why the
+  // sidebar could flash open on page load, get hidden once, and then never
+  // reappear even once real broadcast data arrived moments later: the pull
+  // tab's own visibility is also derived from lineupOpen, so once the two
+  // disagreed, neither the panel nor the tab would show again. lineupOpen
+  // itself is the user's own open/closed choice for THIS device and is
+  // never changed by data merely being absent or arriving -- only by the
+  // tab or the × button.
+  var lineupPanelWasOpen = false;
+  function updateLineupUI(){
     if(!el.lineupPanel) return;
-    el.lineupPanel.classList.toggle('open', lineupOpen);
-    if(el.lineupToggleBtn) el.lineupToggleBtn.classList.toggle('active', lineupOpen);
-    el.stage.classList.toggle('lineup-open', lineupOpen);
-    updateLineupToggleVisibility();
-    resetFitText();
+    var showPanel = lineupHasData && lineupOpen;
+    var showTab = lineupHasData && !lineupOpen;
+    el.lineupPanel.classList.toggle('open', showPanel);
+    el.stage.classList.toggle('lineup-open', showPanel);
+    if(el.lineupToggleBtn){
+      el.lineupToggleBtn.classList.toggle('active', lineupOpen);
+      el.lineupToggleBtn.style.display = showTab ? 'flex' : 'none';
+    }
+    if(showPanel !== lineupPanelWasOpen){
+      lineupPanelWasOpen = showPanel;
+      resetFitText();
+    }
   }
   function scrollLineupToCurrent(){
     if(!el.lineupList) return;
@@ -2475,7 +2487,7 @@
     el.lineupToggleBtn.addEventListener('click', function(){
       lineupOpen = !lineupOpen;
       saveJSON('sm_crew_lineup_open', lineupOpen);
-      applyLineupOpen();
+      updateLineupUI();
       if(lineupOpen) scrollLineupToCurrent();
     });
   }
@@ -2483,10 +2495,10 @@
     el.lineupCloseBtn.addEventListener('click', function(){
       lineupOpen = false;
       saveJSON('sm_crew_lineup_open', false);
-      applyLineupOpen();
+      updateLineupUI();
     });
   }
-  applyLineupOpen();
+  updateLineupUI();
 
   var lastLineupCurId; // tracked so the list only auto-scrolls when the live cue actually changes, not on every per-second render()
   function renderLineup(){
@@ -2494,12 +2506,10 @@
     var items = (lastPayload && lastPayload.lineup) || [];
     lineupHasData = !!items.length;
     if(!lineupHasData){
-      el.lineupPanel.classList.remove('open');
-      el.stage.classList.remove('lineup-open');
-      updateLineupToggleVisibility();
+      updateLineupUI();
       return;
     }
-    updateLineupToggleVisibility();
+    updateLineupUI();
     var curId = lastPayload.currentCueId || null;
     var curIdx = curId ? items.findIndex(function(c){ return c.id === curId; }) : -1;
     el.lineupList.innerHTML = items.map(function(c, i){
