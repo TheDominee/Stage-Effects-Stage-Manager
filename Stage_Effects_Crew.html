@@ -48,7 +48,7 @@
      since that hero text is deliberately sized to use most of the viewport
      width. Reserving the space as left padding re-centers everything (incl.
      the per-second font-fit in render()) in the room that's left instead. */
-  #stage.lineup-open{padding-left:206px;}
+  #stage.lineup-open{padding-left:231px;}
   #logoCorner{position:fixed;top:22px;left:26px;background:transparent;padding:10px 15px;}
   #logoCorner img{height:30px;display:block;}
   #clock{position:fixed;top:26px;right:90px;font-family:'JetBrains Mono','SF Mono','Consolas',monospace;font-size:26px;font-weight:600;color:var(--gold-2);letter-spacing:1px;font-variant-numeric:tabular-nums;}
@@ -385,7 +385,7 @@
     transition:transform .06s ease, box-shadow .06s ease, background .15s ease;}
   #lineupToggleBtn:hover{background:rgba(128,128,128,.22);}
   #lineupToggleBtn.active{background:var(--gold,#FFB443);color:#131F1B;border-color:transparent;}
-  #lineupPanel{position:fixed;top:50%;left:0;transform:translateY(-50%);width:190px;max-width:calc(100vw - 40px);max-height:66vh;
+  #lineupPanel{position:fixed;top:50%;left:0;transform:translateY(-50%);width:215px;max-width:calc(100vw - 40px);max-height:66vh;
     background:rgba(19,31,27,.97);border:1px solid rgba(128,128,128,.3);border-left:none;border-radius:0 10px 10px 0;
     box-shadow:0 8px 30px rgba(0,0,0,.4);display:none;flex-direction:column;overflow:hidden;z-index:19;}
   html[data-theme="light"] #lineupPanel{background:rgba(242,244,239,.98);}
@@ -396,13 +396,16 @@
   #lineupHeader button{background:none;border:none;color:var(--dim);font-size:16px;cursor:pointer;padding:2px 6px;line-height:1;}
   #lineupHeader button:hover{color:var(--gold);}
   #lineupList{overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:2px;}
-  .lu-row{display:flex;align-items:baseline;gap:6px;padding:4px 6px;border-radius:5px;font-size:11px;line-height:1.3;color:var(--dim);}
+  .lu-row{display:flex;flex-direction:column;gap:1px;padding:4px 6px;border-radius:5px;font-size:11px;line-height:1.3;color:var(--dim);}
+  .lu-row-main{display:flex;align-items:baseline;gap:6px;}
   .lu-row .lu-num{flex:none;opacity:.55;font-variant-numeric:tabular-nums;width:1.3em;text-align:right;}
   .lu-row .lu-dot{flex:none;width:6px;height:6px;border-radius:50%;background:#8890a8;align-self:center;}
   .lu-row .lu-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .lu-row .lu-dur{flex:none;opacity:.6;font-variant-numeric:tabular-nums;font-size:10px;}
+  .lu-row .lu-time{flex:none;opacity:.55;font-variant-numeric:tabular-nums;font-size:10px;padding-left:calc(1.3em + 12px);}
   .lu-row.lu-current{background:rgba(255,180,67,.18);color:var(--text);font-weight:700;}
   .lu-row.lu-current .lu-num{opacity:.85;}
+  .lu-row.lu-current .lu-time{opacity:.75;}
   .lu-row.lu-done{opacity:.4;}
 
   /* Talk Groups (e.g. Lighting, Sound, Camera) -- lets a crew member restrict
@@ -563,6 +566,10 @@
   function nowClockStr(){
     var d = new Date();
     return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+  }
+  function fmtClockTime(ms){
+    var d = new Date(ms);
+    return pad(d.getHours())+':'+pad(d.getMinutes());
   }
   function loadJSON(key, fallback){
     try{ var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }catch(e){ return fallback; }
@@ -2500,6 +2507,36 @@
   }
   updateLineupUI();
 
+  // Estimated on-stage / off-stage clock times for every item in the running
+  // order, anchored to the LIVE currently-armed cue (so it stays accurate to
+  // the actual show as it runs long or short), then chained forward/backward
+  // through each neighbor's own planned duration. Returns an array the same
+  // length as items, each entry either {start, end} (epoch ms) or null when
+  // there's no live cue to anchor the schedule to (nothing armed yet).
+  function lineupSchedule(items, curIdx){
+    var out = new Array(items.length).fill(null);
+    if(curIdx < 0 || !lastPayload || !lastPayload.armed) return out;
+    var now = Date.now();
+    var rem = Math.max(0, currentRemaining() || 0);
+    var curDuration = (lastPayload.totalDuration != null) ? lastPayload.totalDuration : (items[curIdx].duration || 0);
+    var curEnd = now + rem * 1000;
+    var curStart = curEnd - curDuration * 1000;
+    out[curIdx] = { start: curStart, end: curEnd };
+    var t = curEnd;
+    for(var i = curIdx + 1; i < items.length; i++){
+      var durMs = (items[i].duration || 0) * 1000;
+      out[i] = { start: t, end: t + durMs };
+      t += durMs;
+    }
+    t = curStart;
+    for(var j = curIdx - 1; j >= 0; j--){
+      var durMsB = (items[j].duration || 0) * 1000;
+      out[j] = { start: t - durMsB, end: t };
+      t -= durMsB;
+    }
+    return out;
+  }
+
   var lastLineupCurId; // tracked so the list only auto-scrolls when the live cue actually changes, not on every per-second render()
   function renderLineup(){
     if(!el.lineupToggleBtn || !el.lineupPanel || !el.lineupList) return;
@@ -2512,17 +2549,23 @@
     updateLineupUI();
     var curId = lastPayload.currentCueId || null;
     var curIdx = curId ? items.findIndex(function(c){ return c.id === curId; }) : -1;
+    var sched = lineupSchedule(items, curIdx);
     el.lineupList.innerHTML = items.map(function(c, i){
       var isCur = i === curIdx;
       var isDone = curIdx >= 0 && i < curIdx;
       var cls = 'lu-row' + (isCur ? ' lu-current' : '') + (isDone ? ' lu-done' : '');
       var color = isCustomType(c.type) ? (c.typeColor || '#8890a8') : '';
       var durTxt = (c.duration != null) ? fmt(c.duration) : '';
+      var s = sched[i];
+      var timeTxt = s ? (fmtClockTime(s.start) + (s.end > s.start ? ('–' + fmtClockTime(s.end)) : '')) : '';
       return '<div class="' + cls + '">' +
-        '<span class="lu-num">' + (i + 1) + '</span>' +
-        '<span class="lu-dot"' + (color ? (' style="background:' + color + ';"') : '') + '></span>' +
-        '<span class="lu-name">' + escapeHtml(c.name || '') + '</span>' +
-        '<span class="lu-dur">' + durTxt + '</span>' +
+        '<div class="lu-row-main">' +
+          '<span class="lu-num">' + (i + 1) + '</span>' +
+          '<span class="lu-dot"' + (color ? (' style="background:' + color + ';"') : '') + '></span>' +
+          '<span class="lu-name">' + escapeHtml(c.name || '') + '</span>' +
+          '<span class="lu-dur">' + durTxt + '</span>' +
+        '</div>' +
+        (timeTxt ? ('<div class="lu-time">' + timeTxt + '</div>') : '') +
       '</div>';
     }).join('');
     if(curId !== lastLineupCurId){
