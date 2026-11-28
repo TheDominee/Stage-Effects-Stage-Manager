@@ -571,6 +571,17 @@
     var d = new Date(ms);
     return pad(d.getHours())+':'+pad(d.getMinutes());
   }
+  // Compact "1h 5m" / "15m" duration, used in the running order sidebar
+  // where it sits right next to the physical on/off clock-time range --
+  // the full "00:15:00" stopwatch format used elsewhere is too wide to
+  // pair with that on the same line in the narrow sidebar.
+  function compactDur(totalSeconds){
+    if(totalSeconds == null) return '';
+    var s = Math.max(0, Math.round(totalSeconds));
+    var h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+    if(h > 0) return h + 'h' + (m ? (' ' + m + 'm') : '');
+    return m + 'm';
+  }
   function loadJSON(key, fallback){
     try{ var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }catch(e){ return fallback; }
   }
@@ -2555,17 +2566,22 @@
       var isDone = curIdx >= 0 && i < curIdx;
       var cls = 'lu-row' + (isCur ? ' lu-current' : '') + (isDone ? ' lu-done' : '');
       var color = isCustomType(c.type) ? (c.typeColor || '#8890a8') : '';
-      var durTxt = (c.duration != null) ? fmt(c.duration) : '';
+      var durTxt = (c.duration != null) ? compactDur(c.duration) : '';
       var s = sched[i];
       var timeTxt = s ? (fmtClockTime(s.start) + (s.end > s.start ? ('–' + fmtClockTime(s.end)) : '')) : '';
+      // Shown right next to each other on their own sub-line -- the time
+      // ALLOCATED to the act (its planned duration) alongside the actual
+      // PHYSICAL (wall-clock) on/off times it's scheduled for, per Erik's
+      // request that these sit together rather than the duration being up
+      // on the name row with the clock times separated out underneath.
+      var subTxt = durTxt + ((durTxt && timeTxt) ? ' · ' : '') + timeTxt;
       return '<div class="' + cls + '">' +
         '<div class="lu-row-main">' +
           '<span class="lu-num">' + (i + 1) + '</span>' +
           '<span class="lu-dot"' + (color ? (' style="background:' + color + ';"') : '') + '></span>' +
           '<span class="lu-name">' + escapeHtml(c.name || '') + '</span>' +
-          '<span class="lu-dur">' + durTxt + '</span>' +
         '</div>' +
-        (timeTxt ? ('<div class="lu-time">' + timeTxt + '</div>') : '') +
+        (subTxt ? ('<div class="lu-time">' + subTxt + '</div>') : '') +
       '</div>';
     }).join('');
     if(curId !== lastLineupCurId){
