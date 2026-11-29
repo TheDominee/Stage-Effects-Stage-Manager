@@ -258,7 +258,7 @@
   .end-clock-text{font-size:13px;color:var(--text-dim);font-weight:600;}
   .end-clock-text span{font-family:var(--mono);color:var(--gold-accent);}
 
-  .show-end-row{display:flex;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:10px;margin:-6px 0 14px;}
+  .show-end-row{display:flex;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:10px;}
   .show-end-row[hidden]{display:none;}
   .show-end-item[hidden]{display:none;}
   .show-end-sep[hidden]{display:none;}
@@ -268,6 +268,11 @@
   .show-end-warn-icon{font-size:13px;}
   .show-end-item.show-end-late{color:var(--danger-text);font-weight:800;}
   .show-end-item.show-end-late .show-end-value{color:var(--danger-text);}
+  /* In the header (next to the real-time clock) these run smaller/tighter
+     than they did in their old spot under the Timer's end-clock dial. */
+  header.topbar .show-end-row{align-items:center;gap:12px;}
+  header.topbar .show-end-item{font-size:10.5px;}
+  header.topbar .show-end-item .show-end-value{font-size:11.5px;}
 
   .set-time-row{display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:14px;}
   .set-time-row[hidden],.set-time-label[hidden]{display:none;}
@@ -705,6 +710,16 @@
       <small>{{BRAND_TITLE}} Stage Manager</small>
     </div>
     <div class="spacer"></div>
+    <div class="show-end-row" id="showEndRow" hidden>
+      <div class="show-end-item" id="curfewItem" hidden>
+        <span>Curfew</span><span class="show-end-value" id="curfewDisplay">&mdash;</span>
+      </div>
+      <div class="show-end-sep" id="showEndSep" hidden>&middot;</div>
+      <div class="show-end-item" id="expectedEndItem" hidden>
+        <span class="show-end-warn-icon" id="expectedEndWarnIcon" hidden>&#9888;&#65039;</span>
+        <span>Expected end of show</span><span class="show-end-value" id="expectedEndDisplay">&mdash;</span>
+      </div>
+    </div>
     <div class="clock-mini" id="clockMini">--:--:--</div>
     <button class="icon-toggle" id="controlThemeBtn" title="Switch control panel theme">&#127769;</button>
     <button class="icon-toggle" id="openSetupBtn" title="Setup — show details, automations, display, broadcast">&#9881;&#65039;</button>
@@ -838,17 +853,6 @@
         <div class="mini-clock" id="endClockDial"></div>
         <div class="end-clock-text">
           <span id="endClockLabel">No timer set</span>
-        </div>
-      </div>
-
-      <div class="show-end-row" id="showEndRow" hidden>
-        <div class="show-end-item" id="expectedEndItem" hidden>
-          <span class="show-end-warn-icon" id="expectedEndWarnIcon" hidden>&#9888;&#65039;</span>
-          <span>Expected end of show</span><span class="show-end-value" id="expectedEndDisplay">&mdash;</span>
-        </div>
-        <div class="show-end-sep" id="showEndSep" hidden>&middot;</div>
-        <div class="show-end-item" id="curfewItem" hidden>
-          <span>Curfew</span><span class="show-end-value" id="curfewDisplay">&mdash;</span>
         </div>
       </div>
 
