@@ -263,6 +263,8 @@
   .show-end-item[hidden]{display:none;}
   .show-end-item{font-size:12px;color:var(--text-dim);font-weight:600;display:flex;gap:6px;align-items:baseline;}
   .show-end-item .show-end-value{font-family:var(--mono);color:var(--gold-accent);font-size:13px;}
+  .show-end-warn-icon{font-size:13px;}
+  .show-end-item.show-end-late{color:var(--danger-text);font-weight:800;}
   .show-end-item.show-end-late .show-end-value{color:var(--danger-text);}
 
   .set-time-row{display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:14px;}
@@ -838,6 +840,7 @@
           <span>Curfew</span><span class="show-end-value" id="curfewDisplay">&mdash;</span>
         </div>
         <div class="show-end-item" id="expectedEndItem" hidden>
+          <span class="show-end-warn-icon" id="expectedEndWarnIcon" hidden>&#9888;&#65039;</span>
           <span>Expected end of show</span><span class="show-end-value" id="expectedEndDisplay">&mdash;</span>
         </div>
       </div>
@@ -1359,6 +1362,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     curfewDisplay: document.getElementById('curfewDisplay'),
     expectedEndItem: document.getElementById('expectedEndItem'),
     expectedEndDisplay: document.getElementById('expectedEndDisplay'),
+    expectedEndWarnIcon: document.getElementById('expectedEndWarnIcon'),
     scaleSlider: document.getElementById('scaleSlider'),
     scaleValue: document.getElementById('scaleValue'),
     scaleResetBtn: document.getElementById('scaleResetBtn'),
@@ -2210,6 +2214,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     var payload = {
       showName: el.showName.value || '',
       actName: el.actName.value || '',
+      showCurfew: el.showCurfew.value || '',
       theme: presenterTheme, // so Crew/Viewer pages match the show's Day/Night display setting
       cueType: type,
       cueTypeLabel: (isCustomType(type) && bcCue) ? (bcCue.kindLabel || 'Custom') : null,
@@ -5020,6 +5025,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   function updateEndClock(){
     var armed = timerArmed();
     var now = new Date();
+    var curIdxEC = currentCueId ? findCueIndex(currentCueId) : -1;
+    var curCueEC = curIdxEC >= 0 ? cueList[curIdxEC] : null;
+    // "Act ends at..." / "Changeover ends at..." instead of a bare "Ends
+    // at..." -- so it's clear at a glance WHAT is about to end, not just
+    // when, reusing the same type-label wording as the Extended Display
+    // ("performance" cues read as "Act" there too, see presenterTypeLabel).
+    var endTypeLabel = presenterTypeLabel(curCueEC ? curCueEC.type : null, curCueEC);
     if(isFreeRunUp()){
       el.endClockDial.innerHTML = endClockSVG(now, now, false);
       if(upAlertAt > 0){
@@ -5042,9 +5054,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     if(!armed){
       el.endClockLabel.textContent = 'No timer set';
     } else if(remaining > 0){
-      el.endClockLabel.textContent = 'Ends at ' + fmtClock(endDate);
+      el.endClockLabel.textContent = endTypeLabel + ' ends at ' + fmtClock(endDate);
     } else {
-      el.endClockLabel.textContent = 'Ended at ' + fmtClock(endDate);
+      el.endClockLabel.textContent = endTypeLabel + ' ended at ' + fmtClock(endDate);
     }
   }
 
@@ -5109,9 +5121,15 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     if(curfewMs != null) el.curfewDisplay.textContent = fmtClock(new Date(curfewMs));
     el.expectedEndItem.hidden = (expectedMs == null);
     el.expectedEndItem.classList.remove('show-end-late');
+    el.curfewItem.classList.remove('show-end-late');
+    el.expectedEndWarnIcon.hidden = true;
     if(expectedMs != null){
       el.expectedEndDisplay.textContent = fmtClock(new Date(expectedMs));
-      if(curfewMs != null && expectedMs > curfewMs) el.expectedEndItem.classList.add('show-end-late');
+      if(curfewMs != null && expectedMs > curfewMs){
+        el.expectedEndItem.classList.add('show-end-late');
+        el.curfewItem.classList.add('show-end-late');
+        el.expectedEndWarnIcon.hidden = false;
+      }
     }
     el.showEndRow.hidden = el.curfewItem.hidden && el.expectedEndItem.hidden;
   }
@@ -6322,12 +6340,16 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     });
     lyricsEditorOpenId = null;
     currentAutocueIdx = 0;
-    if(typeof data.showName === 'string') el.showName.value = data.showName;
+    // Only overwrite a show-detail field when the loaded file actually carries
+    // a value for it -- a running order built from the plain Excel template
+    // (no Show Details rows) must not silently blank out Doors/Start/Curfew/
+    // Venue/Name that were already set up on this computer before loading it.
+    if(data.showName) el.showName.value = data.showName;
     syncShowNameDisplay();
-    if(typeof data.showVenue === 'string') el.showVenue.value = data.showVenue;
-    if(typeof data.showDoors === 'string') el.showDoors.value = data.showDoors;
-    if(typeof data.showStartTime === 'string') el.showStartTime.value = data.showStartTime;
-    if(typeof data.showCurfew === 'string') el.showCurfew.value = data.showCurfew;
+    if(data.showVenue) el.showVenue.value = data.showVenue;
+    if(data.showDoors) el.showDoors.value = data.showDoors;
+    if(data.showStartTime) el.showStartTime.value = data.showStartTime;
+    if(data.showCurfew) el.showCurfew.value = data.showCurfew;
     if(data.countMode === 'up' || data.countMode === 'down') setCountMode(data.countMode);
 
     persist();

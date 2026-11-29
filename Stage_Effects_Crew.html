@@ -410,6 +410,12 @@
   .lu-row.lu-current .lu-num{opacity:.85;}
   .lu-row.lu-current .lu-time{opacity:.75;}
   .lu-row.lu-done{opacity:.4;}
+  #lineupFooter{border-top:1px solid rgba(128,128,128,.25);padding:8px 12px;display:flex;flex-direction:column;gap:4px;}
+  .lu-end-item{font-size:11px;color:var(--dim);font-weight:600;display:flex;gap:6px;align-items:baseline;}
+  .lu-end-item .lu-end-value{font-variant-numeric:tabular-nums;color:var(--gold,#FFB443);font-size:12px;}
+  .lu-end-warn-icon{font-size:12px;}
+  .lu-end-item.lu-end-late{color:#FF6B60;font-weight:800;}
+  .lu-end-item.lu-end-late .lu-end-value{color:#FF6B60;}
 
   /* Talk Groups (e.g. Lighting, Sound, Camera) -- lets a crew member restrict
      their outgoing voice to just one named group instead of Everyone/one
@@ -543,6 +549,10 @@
 <div id="lineupPanel">
   <div id="lineupHeader"><span>Running Order</span><button id="lineupCloseBtn" title="Close">&times;</button></div>
   <div id="lineupList"></div>
+  <div id="lineupFooter" hidden>
+    <div class="lu-end-item" id="luCurfewItem" hidden><span>Curfew</span><span class="lu-end-value" id="luCurfewValue">&mdash;</span></div>
+    <div class="lu-end-item" id="luExpectedEndItem" hidden><span class="lu-end-warn-icon" id="luExpectedEndWarnIcon" hidden>&#9888;&#65039;</span><span>Expected end</span><span class="lu-end-value" id="luExpectedEndValue">&mdash;</span></div>
+  </div>
 </div>
 
 <button id="voiceGroupsToggleBtn" title="Talk Groups">&#128101;</button>
@@ -647,7 +657,13 @@
     lineupToggleBtn: document.getElementById('lineupToggleBtn'),
     lineupPanel: document.getElementById('lineupPanel'),
     lineupCloseBtn: document.getElementById('lineupCloseBtn'),
-    lineupList: document.getElementById('lineupList')
+    lineupList: document.getElementById('lineupList'),
+    lineupFooter: document.getElementById('lineupFooter'),
+    luCurfewItem: document.getElementById('luCurfewItem'),
+    luCurfewValue: document.getElementById('luCurfewValue'),
+    luExpectedEndItem: document.getElementById('luExpectedEndItem'),
+    luExpectedEndValue: document.getElementById('luExpectedEndValue'),
+    luExpectedEndWarnIcon: document.getElementById('luExpectedEndWarnIcon')
   };
 
   // Per-build flag: true only for the Crew broadcast link build — the public
@@ -2547,6 +2563,72 @@
   }
   updateLineupUI();
 
+  // Curfew + "expected end of show" -- mirrors the Stage Manager control
+  // panel's own Timer-panel readout (same anchoring: the current cue's
+  // actual remaining time, then the full planned duration of everything
+  // still to come) so Crew/Viewer see the same number the SM does, shown
+  // in the Running Order panel's footer. showCurfew only arrives in the
+  // broadcast payload once the SM has it set; older control panel builds
+  // simply won't send it, so the Curfew row just never appears.
+  function curfewDateMs(){
+    var c = lastPayload && lastPayload.showCurfew;
+    if(!c) return null;
+    var parts = c.split(':');
+    var h = parseInt(parts[0], 10), m = parseInt(parts[1], 10);
+    if(isNaN(h) || isNaN(m)) return null;
+    var d = new Date();
+    d.setHours(h, m, 0, 0);
+    var now = Date.now();
+    if(d.getTime() < now - 6*3600*1000) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
+  function computeExpectedShowEndMs(items){
+    if(!items.length || !lastPayload) return null;
+    var now = Date.now();
+    var curId = lastPayload.currentCueId || null;
+    var curIdx = curId ? items.findIndex(function(c){ return c.id === curId; }) : -1;
+    var endMs, fromIdx;
+    if(curIdx >= 0 && lastPayload.armed){
+      var remMs;
+      if(isFreeRunUp()){
+        var upAlertAtV = lastPayload.upAlertAt || 0;
+        if(!(upAlertAtV > 0)) return null;
+        remMs = Math.max(0, upAlertAtV - Math.abs(currentRemaining())) * 1000;
+      } else {
+        remMs = Math.max(0, currentRemaining()) * 1000;
+      }
+      endMs = now + remMs;
+      fromIdx = curIdx + 1;
+    } else {
+      endMs = now;
+      fromIdx = 0;
+    }
+    for(var i = fromIdx; i < items.length; i++){
+      endMs += (items[i].duration || 0) * 1000;
+    }
+    return endMs;
+  }
+  function updateLineupFooter(items){
+    if(!el.lineupFooter) return;
+    var curfewMs = curfewDateMs();
+    var expectedMs = computeExpectedShowEndMs(items || []);
+    el.luCurfewItem.hidden = (curfewMs == null);
+    if(curfewMs != null) el.luCurfewValue.textContent = fmtClockTime(curfewMs);
+    el.luExpectedEndItem.hidden = (expectedMs == null);
+    el.luExpectedEndItem.classList.remove('lu-end-late');
+    el.luCurfewItem.classList.remove('lu-end-late');
+    el.luExpectedEndWarnIcon.hidden = true;
+    if(expectedMs != null){
+      el.luExpectedEndValue.textContent = fmtClockTime(expectedMs);
+      if(curfewMs != null && expectedMs > curfewMs){
+        el.luExpectedEndItem.classList.add('lu-end-late');
+        el.luCurfewItem.classList.add('lu-end-late');
+        el.luExpectedEndWarnIcon.hidden = false;
+      }
+    }
+    el.lineupFooter.hidden = el.luCurfewItem.hidden && el.luExpectedEndItem.hidden;
+  }
+
   // Estimated on-stage / off-stage clock times for every item in the running
   // order, anchored to the LIVE currently-armed cue (so it stays accurate to
   // the actual show as it runs long or short), then chained forward/backward
@@ -2584,9 +2666,11 @@
     lineupHasData = !!items.length;
     if(!lineupHasData){
       updateLineupUI();
+      if(el.lineupFooter) el.lineupFooter.hidden = true;
       return;
     }
     updateLineupUI();
+    updateLineupFooter(items);
     var curId = lastPayload.currentCueId || null;
     var curIdx = curId ? items.findIndex(function(c){ return c.id === curId; }) : -1;
     var sched = lineupSchedule(items, curIdx);
