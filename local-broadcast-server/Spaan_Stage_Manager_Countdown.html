@@ -383,11 +383,6 @@
   .bc-adv-check input{cursor:pointer;}
   .bc-adv-check .bc-optional{font-weight:400;opacity:.7;}
 
-  .timecode-box{margin-top:14px;padding-top:12px;border-top:1px solid var(--hairline-soft);}
-  .timecode-box h3{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--text-dim);font-weight:700;}
-  .timecode-box h3 .bc-hint{text-transform:none;letter-spacing:0;font-weight:400;color:var(--text-dim);opacity:.75;font-size:10.5px;}
-  .timecode-box a{color:var(--gold-accent);font-weight:600;}
-
   /* ---------- cue list panel ---------- */
   .cue-file-row{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap;}
   .cue-file-hint{font-size:11px;color:var(--text-dim);}
@@ -449,14 +444,6 @@
     border-color:var(--hairline);background:var(--input-bg);
   }
   table.cue-table input.row-warn::placeholder{color:var(--text-dim);opacity:.55;}
-  table.cue-table input.row-tc{
-    width:98px;background:transparent;border:1px solid transparent;color:var(--gold-accent);
-    text-align:center;font-family:var(--mono);border-radius:0;padding:3px 0;font-size:11px;
-  }
-  table.cue-table input.row-tc:hover, table.cue-table input.row-tc:focus{
-    border-color:var(--hairline);background:var(--input-bg);
-  }
-  table.cue-table input.row-tc::placeholder{color:var(--text-dim);opacity:.5;font-size:10.5px;}
   table.cue-table .row-dir-btn{
     background:transparent;border:1px solid transparent;color:var(--text-dim);cursor:pointer;
     font-size:12px;padding:1px 4px;border-radius:0;margin-left:4px;line-height:1;font-family:var(--mono);
@@ -464,9 +451,9 @@
   table.cue-table .row-dir-btn:hover{border-color:var(--hairline);background:var(--input-bg);color:var(--text);}
   table.cue-table .row-dir-btn.dir-up{color:var(--gold-accent);}
   table.cue-table td.dur-cell{white-space:nowrap;}
-  table.cue-table .dur-line, table.cue-table .warn-line, table.cue-table .tc-line{display:flex;align-items:center;gap:1px;}
-  table.cue-table .warn-line, table.cue-table .tc-line{margin-top:3px;}
-  table.cue-table .warn-sep, table.cue-table .tc-sep{color:var(--text-dim);font-size:10.5px;margin-right:2px;}
+  table.cue-table .dur-line, table.cue-table .warn-line{display:flex;align-items:center;gap:1px;}
+  table.cue-table .warn-line{margin-top:3px;}
+  table.cue-table .warn-sep{color:var(--text-dim);font-size:10.5px;margin-right:2px;}
   .type-pill{font-size:10px;font-weight:700;padding:2px 7px;border-radius:0;letter-spacing:.4px;text-transform:uppercase;}
   .type-pill.performance{background:var(--ok-chip);color:var(--ok-text);}
   .type-pill.changeover{background:var(--warn-chip);color:var(--gold-accent);}
@@ -625,11 +612,13 @@
   .crew-chat-log{max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:10px;padding:8px;
     background:var(--input-bg);border:1px solid var(--hairline);border-radius:8px;}
   .crew-chat-empty{color:var(--text-dim);font-size:12px;text-align:center;padding:10px 0;}
-  .crew-chat-msg{max-width:85%;padding:6px 9px;border-radius:8px;font-size:12.5px;line-height:1.35;word-wrap:break-word;}
+  .crew-chat-msg{max-width:85%;padding:6px 22px 6px 9px;border-radius:8px;font-size:12.5px;line-height:1.35;word-wrap:break-word;position:relative;}
   .crew-chat-msg .ccm-from{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;opacity:.75;margin-bottom:2px;}
   .crew-chat-msg .ccm-cue{font-weight:400;text-transform:none;letter-spacing:0;opacity:.85;}
   .crew-chat-msg.ccm-sm{align-self:flex-end;background:var(--warn-chip);color:var(--gold-accent);}
   .crew-chat-msg.ccm-crew{align-self:flex-start;background:var(--overlay-hover);color:var(--text);}
+  .crew-chat-msg .ccm-del{position:absolute;top:2px;right:4px;background:none;border:none;color:inherit;opacity:.5;font-size:12px;cursor:pointer;padding:2px 4px;line-height:1;}
+  .crew-chat-msg .ccm-del:hover{opacity:1;}
   .ccm-img{max-width:200px;max-height:200px;border-radius:6px;display:block;margin-top:4px;object-fit:cover;cursor:zoom-in;}
   .ccm-img.ccm-img-expanded{max-width:100%;max-height:none;object-fit:contain;}
   .crew-chat-input-row{display:flex;gap:6px;position:relative;}
@@ -647,6 +636,20 @@
   .mention-dropdown .mention-empty{padding:7px 10px;font-size:12px;color:var(--text-dim);font-style:italic;}
   .crew-chat-footer-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;}
   .crew-chat-footer-row .bc-status{margin:0;}
+
+  .chat-popup-alert{display:flex;align-items:center;gap:8px;background:var(--warn-chip);border:1px solid var(--gold-accent);
+    border-radius:8px;padding:8px 10px;margin-bottom:12px;cursor:pointer;animation:chatPopupPulse 1.6s ease-in-out infinite;}
+  .chat-popup-alert[hidden]{display:none;}
+  .chat-popup-alert .cpa-icon{font-size:16px;flex:none;}
+  .chat-popup-alert .cpa-text{flex:1;font-size:12.5px;color:var(--gold-accent);font-weight:600;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap;}
+  .chat-popup-alert .cpa-close{flex:none;background:none;border:none;color:var(--gold-accent);opacity:.7;
+    cursor:pointer;font-size:13px;padding:2px 4px;line-height:1;}
+  .chat-popup-alert .cpa-close:hover{opacity:1;}
+  @keyframes chatPopupPulse{
+    0%, 100%{box-shadow:0 0 0 0 rgba(201,169,79,.45);}
+    50%{box-shadow:0 0 0 5px rgba(201,169,79,0);}
+  }
 
   footer.hint{
     text-align:center;color:var(--text-dim);font-size:11.5px;padding:10px 20px 18px;
@@ -784,6 +787,7 @@
         <div class="crew-chat-footer-row">
           <div class="bc-status" id="crewChatStatus">Start Broadcasting with the advanced Firebase setup to enable Crew Chat.</div>
           <button class="btn small ghost" id="printCrewChatBtn" title="Print the chat history — handy for notes after the show">&#128424; Print Chat</button>
+          <button class="btn small ghost" id="clearCrewChatBtn" title="Delete the entire chat history for everyone" disabled>&#128465; Clear Chat</button>
         </div>
       </div>
     </section>
@@ -791,6 +795,12 @@
     <!-- RIGHT: TIMER CONTROL -->
     <section class="panel">
       <h2>Timer</h2>
+
+      <div class="chat-popup-alert" id="chatPopupAlert" hidden>
+        <span class="cpa-icon">&#128172;</span>
+        <span class="cpa-text" id="chatPopupText"></span>
+        <button class="cpa-close" id="chatPopupClose" type="button" title="Dismiss">&#10005;</button>
+      </div>
 
       <div class="mode-row">
         <span class="mode-row-label">Mode:</span>
@@ -889,11 +899,6 @@
           <button class="btn small ghost" id="clearMsgBtn" disabled>Clear</button>
         </div>
       </div>
-
-      <div class="timecode-box">
-        <h3>Timecode Generator (LTC) <span class="bc-hint">(experimental &mdash; now its own tool)</span></h3>
-        <div class="bc-status">Runs as a separate page so it can keep going on its own and target a dedicated output on a multi-output sound card. <a href="Stage_Effects_Timecode_Generator.html" target="_blank" rel="noopener">Open Timecode Generator&nbsp;&#8599;</a></div>
-      </div>
     </section>
   </main>
 
@@ -949,12 +954,6 @@
         <label class="sound-toggle sub-toggle" id="autoStartRow" style="justify-content:flex-start;">
           <input type="checkbox" id="autoStartToggle" disabled> Auto-start next cue's timer
         </label>
-        <label class="bc-adv-check" style="display:block;margin-top:12px;"><input type="checkbox" id="tcBroadcastStart" checked> Keep it in sync with Start / Pause / Reset, and jump to each cue's own linked timecode <span class="bc-optional">(only works while the Timecode Generator page is also open in another tab of this same browser)</span></label>
-      </section>
-
-      <section class="panel" id="setupTimecodePanel">
-        <h2>Timecode Generator (LTC) <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text-dim);font-size:11px;">(experimental &mdash; runs as its own page)</span></h2>
-        <div class="bc-status">Runs as a separate page so it can keep going on its own and target a dedicated output on a multi-output sound card. <a href="Stage_Effects_Timecode_Generator.html" target="_blank" rel="noopener">Open Timecode Generator&nbsp;&#8599;</a></div>
       </section>
 
       <section class="panel" id="setupTalkGroupsPanel">
@@ -1396,7 +1395,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     bcLocalCrewLinkDisplayCopyBtn: document.getElementById('bcLocalCrewLinkDisplayCopyBtn'),
     bcStatusText: document.getElementById('bcStatusText'),
     bcViewerCount: document.getElementById('bcViewerCount'),
-    tcBroadcastStart: document.getElementById('tcBroadcastStart'),
     crewChatBox: document.getElementById('crewChatBox'),
     crewChatLog: document.getElementById('crewChatLog'),
     crewChatAttachBtn: document.getElementById('crewChatAttachBtn'),
@@ -1415,7 +1413,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     voiceStatus: document.getElementById('voiceStatus'),
     voiceAudioSinks: document.getElementById('voiceAudioSinks'),
     crewChatStatus: document.getElementById('crewChatStatus'),
-    printCrewChatBtn: document.getElementById('printCrewChatBtn')
+    printCrewChatBtn: document.getElementById('printCrewChatBtn'),
+    clearCrewChatBtn: document.getElementById('clearCrewChatBtn'),
+    chatPopupAlert: document.getElementById('chatPopupAlert'),
+    chatPopupText: document.getElementById('chatPopupText'),
+    chatPopupClose: document.getElementById('chatPopupClose')
   };
 
   // White logo for dark backgrounds (dark UI theme, Night display, printed
@@ -2169,47 +2171,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   setBroadcastUI();
   updateLinkDisplay();
 
-  /* ---------------- Timecode Generator sync (experimental) ----------------
-     The LTC timecode generator now lives in its own page
-     (Stage_Effects_Timecode_Generator.html) so it can run independently,
-     keep going even if this control panel reloads, and target a dedicated
-     output on a multi-output sound card without competing with this page
-     for the same AudioContext. This page broadcasts start/pause/reset
-     signals over a same-origin BroadcastChannel -- which only reaches OTHER
-     TABS OF THIS SAME BROWSER, never other computers or devices -- so the
-     Timecode Generator page can stay in sync if it happens to be open
-     elsewhere. Each cue can also carry its own linked timecode (the "⏱"
-     field in the running order); when a cue STARTS FRESH (not just resuming
-     after a pause) with a linked code set, that code is sent along too so
-     the Timecode Generator jumps to it and begins a new roll from there --
-     e.g. Cue 1 -> 01:00:00:00, Cue 2 -> 02:00:00:00, each cue its own
-     distinct "slot". Resuming the same cue after a pause omits the code so
-     the Timecode Generator just continues from wherever it already is. */
-  var tcSyncChannel = null;
-  try{
-    if('BroadcastChannel' in window) tcSyncChannel = new BroadcastChannel('stage-effects-timecode-sync');
-  }catch(e){ tcSyncChannel = null; }
-  function signalTimecodeStart(isFreshCueStart){
-    if(!tcSyncChannel || !el.tcBroadcastStart || !el.tcBroadcastStart.checked) return;
-    try{
-      var msg = { type: 'start' };
-      if(isFreshCueStart && currentCueId){
-        var idx = findCueIndex(currentCueId);
-        var c = idx >= 0 ? cueList[idx] : null;
-        if(c && c.tc) msg.tc = c.tc;
-      }
-      tcSyncChannel.postMessage(msg);
-    }catch(e){}
-  }
-  function signalTimecodePause(){
-    if(!tcSyncChannel || !el.tcBroadcastStart || !el.tcBroadcastStart.checked) return;
-    try{ tcSyncChannel.postMessage({ type: 'pause' }); }catch(e){}
-  }
-  function signalTimecodeReset(){
-    if(!tcSyncChannel || !el.tcBroadcastStart || !el.tcBroadcastStart.checked) return;
-    try{ tcSyncChannel.postMessage({ type: 'reset' }); }catch(e){}
-  }
-
   function broadcastState(){
     if(!bcSettings.enabled) return;
     var url = targetUrl();
@@ -2462,6 +2423,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     el.crewChatInput.disabled = !ok;
     el.crewChatSendBtn.disabled = !ok;
     el.crewChatAttachBtn.disabled = !ok;
+    el.clearCrewChatBtn.disabled = !ok;
     if(ok){
       el.crewChatStatus.textContent = 'Live — messages sync every few seconds.';
     } else if(bcSettings.mode !== 'advanced'){
@@ -2482,7 +2444,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         var who = m.from === 'sm' ? 'You' : (m.fromLabel || 'Crew');
         var cueTag = m.cueName ? ' <span class="ccm-cue">&middot; '+escapeHtml(m.cueName)+'</span>' : '';
         var imgHtml = m.image ? '<img class="ccm-img" src="'+m.image+'" alt="Photo">' : '';
-        return '<div class="crew-chat-msg '+cls+'"><span class="ccm-from">'+escapeHtml(who)+cueTag+'</span>'+escapeHtml(m.text||'')+imgHtml+'</div>';
+        return '<div class="crew-chat-msg '+cls+'" data-id="'+escapeHtml(id)+'"><span class="ccm-from">'+escapeHtml(who)+cueTag+'</span>'+escapeHtml(m.text||'')+imgHtml+'<button class="ccm-del" type="button" title="Delete this message">&#10005;</button></div>';
       }).join('');
       if(atBottom || ids.length !== crewChatRenderedCount) el.crewChatLog.scrollTop = el.crewChatLog.scrollHeight;
     }
@@ -2551,6 +2513,33 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) stopTitleFlash(); });
   if(el.crewChatInput) el.crewChatInput.addEventListener('focus', stopTitleFlash);
+  // Popup notification in the Timer panel: appears when a new crew message
+  // arrives, with a text preview of the latest one. Clicking it (anywhere but
+  // the ✕) dismisses it and scrolls down to/focuses the Crew Chat box.
+  function showChatPopup(m){
+    if(!el.chatPopupAlert) return;
+    var who = m && m.fromLabel ? m.fromLabel : 'Crew';
+    var text = m && m.text ? m.text : (m && m.image ? 'Sent a photo' : 'New message');
+    el.chatPopupText.textContent = who + ': ' + text;
+    el.chatPopupAlert.hidden = false;
+  }
+  function hideChatPopup(){
+    if(el.chatPopupAlert) el.chatPopupAlert.hidden = true;
+  }
+  if(el.chatPopupAlert){
+    el.chatPopupAlert.addEventListener('click', function(e){
+      if(e.target === el.chatPopupClose) return; // handled separately below
+      hideChatPopup();
+      if(el.crewChatBox) el.crewChatBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if(el.crewChatInput && !el.crewChatInput.disabled) el.crewChatInput.focus();
+    });
+  }
+  if(el.chatPopupClose){
+    el.chatPopupClose.addEventListener('click', function(e){
+      e.stopPropagation();
+      hideChatPopup();
+    });
+  }
   function notifyNewCrewChatMessages(msgs){
     var ids = Object.keys(msgs || {});
     if(!crewChatNotifyBaselineSet){
@@ -2561,18 +2550,20 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       crewChatNotifyBaselineSet = true;
       return;
     }
-    var freshCount = 0;
+    var fresh = [];
     ids.forEach(function(id){
       if(crewChatNotifySeenIds[id]) return;
       crewChatNotifySeenIds[id] = true;
       var m = msgs[id];
       if(m && m.from === 'sm') return;
-      freshCount++;
+      fresh.push(m);
     });
-    if(!freshCount) return;
+    if(!fresh.length) return;
     playChatChime();
     pulseCrewChatAlert();
     flashTitleForCrewMessage();
+    fresh.sort(function(a,b){ return (a.ts||0) - (b.ts||0); });
+    showChatPopup(fresh[fresh.length - 1]);
   }
   function sendCrewChatMsg(imageDataUrl){
     var base = crewChatBaseUrl();
@@ -2712,10 +2703,39 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       alert('Could not read that photo — try a different one.');
     });
   });
-  // Tap a photo in the chat log to toggle it between a thumbnail and full size.
+  // Tap a photo in the chat log to toggle it between a thumbnail and full size;
+  // tap a message's ✕ to delete just that one (Stage Manager is the moderator,
+  // so this works on any message — your own or crew's).
   el.crewChatLog.addEventListener('click', function(e){
-    if(e.target && e.target.classList.contains('ccm-img')) e.target.classList.toggle('ccm-img-expanded');
+    if(e.target && e.target.classList.contains('ccm-img')){ e.target.classList.toggle('ccm-img-expanded'); return; }
+    var delBtn = e.target.closest ? e.target.closest('.ccm-del') : null;
+    if(delBtn){
+      var row = delBtn.closest('.crew-chat-msg');
+      var id = row && row.getAttribute('data-id');
+      if(id) deleteCrewMsg(id);
+    }
   });
+
+  // Deletes a single crew-chat message for everyone (symmetric with sending —
+  // a DELETE to the same per-message Firebase path a PUT created it at).
+  function deleteCrewMsg(id){
+    var base = crewChatBaseUrl();
+    if(!base || !id) return;
+    delete crewMsgsCache[id];
+    renderCrewChat();
+    fetch(base + '/' + encodeURIComponent(id) + '.json', { method: 'DELETE' }).catch(function(){});
+  }
+
+  // Wipes the entire chat history for everyone (the whole crewMsgs node).
+  function clearCrewChat(){
+    var base = crewChatBaseUrl();
+    if(!base) return;
+    if(!confirm('Delete the entire Crew Chat history for everyone? This cannot be undone.')) return;
+    crewMsgsCache = {};
+    renderCrewChat();
+    fetch(base + '.json', { method: 'DELETE' }).catch(function(){});
+  }
+  el.clearCrewChatBtn.addEventListener('click', clearCrewChat);
 
   // Print the chat log as a simple, dated document — handy for notes after the
   // show (who asked for what, and when).
@@ -3891,28 +3911,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       warnLine.appendChild(warnIn);
       warnLine.appendChild(document.createTextNode('s'));
 
-      var tcLine = document.createElement('div');
-      tcLine.className = 'tc-line';
-      var tcIn = document.createElement('input');
-      tcIn.className = 'row-tc'; tcIn.type = 'text'; tcIn.spellcheck = false;
-      var tcTitle = 'This cue\'s own linked timecode. When this cue starts, the Timecode Generator (if open in another tab and set to sync) jumps to this exact code and begins a fresh roll from it. Leave blank to have timecode just keep rolling from wherever it already is.';
-      tcIn.title = tcTitle;
-      tcIn.placeholder = 'HH:MM:SS:FF';
-      tcIn.value = c.tc || '';
-      tcIn.addEventListener('change', function(){
-        var norm = normalizeTcCode(tcIn.value);
-        if(norm){ c.tc = norm; tcIn.value = norm; } else { delete c.tc; tcIn.value = ''; }
-        persist();
-      });
-      var tcSep = document.createElement('span');
-      tcSep.className = 'tc-sep';
-      tcSep.textContent = '⏱';
-      tcSep.title = tcTitle;
-      tcLine.appendChild(tcSep);
-      tcLine.appendChild(tcIn);
       tdDur.appendChild(durLine);
       tdDur.appendChild(warnLine);
-      tdDur.appendChild(tcLine);
 
       var tdSched = document.createElement('td');
       tdSched.textContent = sched[idx] || '—';
@@ -4955,22 +4955,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     return total > 0 ? (remaining / total) : 0;
   }
 
-  // Validates/normalizes a per-cue linked timecode ("HH:MM:SS:FF") typed into
-  // the running order — pads each field to 2 digits, clamps to sane ranges.
-  // Returns null for anything that doesn't parse (the field is cleared then).
-  function normalizeTcCode(str){
-    if(!str) return null;
-    var m = /^\s*(\d{1,2})\s*:\s*(\d{1,2})\s*:\s*(\d{1,2})\s*:\s*(\d{1,2})\s*$/.exec(str);
-    if(!m) return null;
-    function clamp(v, hi){ return Math.max(0, Math.min(hi, v)); }
-    function p2(n){ return (n<10?'0':'')+n; }
-    var h = clamp(parseInt(m[1],10)||0, 23);
-    var mi = clamp(parseInt(m[2],10)||0, 59);
-    var s = clamp(parseInt(m[3],10)||0, 59);
-    var f = clamp(parseInt(m[4],10)||0, 59); // fps-specific cap is enforced on the Timecode Generator page itself
-    return p2(h)+':'+p2(mi)+':'+p2(s)+':'+p2(f);
-  }
-
   function getState(){
     if(!timerArmed()) return 'idle';
     if(isFreeRunUp()){
@@ -5048,12 +5032,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
   function startTimer(){
     if(running) return;
-    // A "fresh" start (remaining still equals the full loaded duration) is a
-    // cue beginning for the first time -- that's when its own linked
-    // timecode (if any) should apply. Resuming after a Pause part-way
-    // through a cue is NOT fresh, so the Timecode Generator just keeps
-    // rolling from wherever it already is instead of re-jumping.
-    var isFreshCueStart = !isFreeRunUp() && lastLoadedDuration > 0 && remaining === lastLoadedDuration;
     if(isFreeRunUp()){
       upRunStarted = true;
     } else {
@@ -5069,7 +5047,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     el.pauseBtn.disabled = false;
     tickHandle = setInterval(tick, 1000);
     updatePresenter();
-    signalTimecodeStart(isFreshCueStart);
     saveRunningState();
   }
 
@@ -5079,7 +5056,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     el.pauseBtn.disabled = true;
     clearInterval(tickHandle);
     updatePresenter();
-    signalTimecodePause();
     saveRunningState();
   }
 
@@ -5115,7 +5091,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
     updateTimeDisplay();
     updatePresenter();
-    signalTimecodeReset();
     saveRunningState();
   }
 
@@ -5944,7 +5919,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         var out = { id: c.id, type: c.type, name: c.name, duration: c.duration, notes: c.notes || '', printNote: !!c.printNote };
         if(typeof c.warnAt === 'number' && c.warnAt > 0) out.warnAt = c.warnAt;
         if(c.countDir === 'up') out.countDir = 'up';
-        if(c.tc) out.tc = c.tc;
         if(isCustomType(c.type)){
           out.kindLabel = c.kindLabel || 'Custom';
           out.kindColor = c.kindColor || '#8890a8';
@@ -6140,7 +6114,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       ['Show Start', data.showStartTime || ''],
       ['Curfew', data.showCurfew || ''],
       [],
-      ['Type', 'Name', 'Minutes', 'Seconds', 'Notes', 'Print Note', 'Color', 'Warn (s)', 'TC', 'Direction', 'Lyrics On', 'Lyrics Layout', 'Lyrics']
+      ['Type', 'Name', 'Minutes', 'Seconds', 'Notes', 'Print Note', 'Color', 'Warn (s)', 'Direction', 'Lyrics On', 'Lyrics Layout', 'Lyrics']
     ];
     data.cueList.forEach(function(c){
       var typeLabel = c.type === 'performance' ? 'Performance' : c.type === 'changeover' ? 'Changeover' : (c.kindLabel || 'Custom');
@@ -6156,11 +6130,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       var cueLyricsFlat = cueLyricsText(c);
       var lyricsOn = !!(c.lyricsOn && cueLyricsFlat.replace(/\s+/g, ''));
       var lyricsLayoutInfo = lyricsOn ? LYRICS_LAYOUTS.filter(function(l){ return l.id === (c.lyricsLayout || 'l2'); })[0] : null;
-      aoa.push([typeLabel, c.name || '', mins, secs, c.notes || '', c.printNote ? 'Yes' : '', color, warnAt, c.tc || '', c.countDir === 'up' ? 'Up' : 'Down',
+      aoa.push([typeLabel, c.name || '', mins, secs, c.notes || '', c.printNote ? 'Yes' : '', color, warnAt, c.countDir === 'up' ? 'Up' : 'Down',
         lyricsOn ? 'Yes' : '', lyricsLayoutInfo ? lyricsLayoutInfo.name : '', cueLyricsFlat]);
     });
     var ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [{ wch: 16 }, { wch: 34 }, { wch: 9 }, { wch: 9 }, { wch: 24 }, { wch: 11 }, { wch: 10 }, { wch: 10 }, { wch: 13 }, { wch: 11 }, { wch: 10 }, { wch: 14 }, { wch: 40 }];
+    ws['!cols'] = [{ wch: 16 }, { wch: 34 }, { wch: 9 }, { wch: 9 }, { wch: 24 }, { wch: 11 }, { wch: 10 }, { wch: 10 }, { wch: 11 }, { wch: 10 }, { wch: 14 }, { wch: 40 }];
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Running Order');
     return wb;
@@ -6236,8 +6210,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       var warnAtVal = parseInt(c && c.warnAt, 10);
       if(warnAtVal > 0) cue.warnAt = warnAtVal;
       if(c && c.countDir === 'up') cue.countDir = 'up';
-      var tcVal = normalizeTcCode(c && c.tc);
-      if(tcVal) cue.tc = tcVal;
       if(isCustomType(type)){
         var k = findCustomKind(type);
         cue.kindLabel = (c && typeof c.kindLabel === 'string' && c.kindLabel) || (k ? k.label : 'Custom');
@@ -6357,7 +6329,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     function cellStr(v){ return (v === null || v === undefined) ? '' : String(v).trim(); }
 
     var headerRowIdx = -1;
-    var col = { type:-1, name:-1, min:-1, sec:-1, color:-1, notes:-1, print:-1, warn:-1, tc:-1, dir:-1, lyricsOn:-1, lyricsLayout:-1, lyrics:-1 };
+    var col = { type:-1, name:-1, min:-1, sec:-1, color:-1, notes:-1, print:-1, warn:-1, dir:-1, lyricsOn:-1, lyricsLayout:-1, lyrics:-1 };
     for(var i=0;i<rows.length;i++){
       var row = rows[i] || [];
       var lower = row.map(function(c){ return cellStr(c).toLowerCase(); });
@@ -6373,7 +6345,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
           if(col.print === -1 && lower[j].indexOf('print') === 0) col.print = j;
           if(col.notes === -1 && lower[j].indexOf('note') === 0) col.notes = j;
           if(col.warn === -1 && lower[j].indexOf('warn') === 0) col.warn = j;
-          if(col.tc === -1 && lower[j].indexOf('tc') === 0) col.tc = j;
           if(col.dir === -1 && lower[j].indexOf('direct') === 0) col.dir = j;
           if(col.lyricsOn === -1 && lower[j].indexOf('lyrics on') === 0) col.lyricsOn = j;
           if(col.lyricsLayout === -1 && lower[j].indexOf('lyrics layout') === 0) col.lyricsLayout = j;
@@ -6428,8 +6399,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       var cue = { id: uid(), type: type, name: name.slice(0,80), duration: duration, notes: notes.slice(0,300), printNote: printNote };
       var warnAtCell = col.warn !== -1 ? Math.round(numFromCell(dr[col.warn])) : 0;
       if(warnAtCell > 0) cue.warnAt = warnAtCell;
-      var tcCell = col.tc !== -1 ? normalizeTcCode(cellStr(dr[col.tc])) : null;
-      if(tcCell) cue.tc = tcCell;
       var dirCell = col.dir !== -1 ? cellStr(dr[col.dir]).toLowerCase() : '';
       if(dirCell === 'up') cue.countDir = 'up';
       var lyricsCell = col.lyrics !== -1 ? cellStr(dr[col.lyrics]) : '';
