@@ -258,6 +258,13 @@
   .end-clock-text{font-size:13px;color:var(--text-dim);font-weight:600;}
   .end-clock-text span{font-family:var(--mono);color:var(--gold-accent);}
 
+  .show-end-row{display:flex;flex-direction:column;align-items:center;gap:3px;margin:-6px 0 14px;}
+  .show-end-row[hidden]{display:none;}
+  .show-end-item[hidden]{display:none;}
+  .show-end-item{font-size:12px;color:var(--text-dim);font-weight:600;display:flex;gap:6px;align-items:baseline;}
+  .show-end-item .show-end-value{font-family:var(--mono);color:var(--gold-accent);font-size:13px;}
+  .show-end-item.show-end-late .show-end-value{color:var(--danger-text);}
+
   .set-time-row{display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:14px;}
   .set-time-row[hidden],.set-time-label[hidden]{display:none;}
   .set-time-row input{
@@ -826,6 +833,15 @@
         </div>
       </div>
 
+      <div class="show-end-row" id="showEndRow" hidden>
+        <div class="show-end-item" id="curfewItem" hidden>
+          <span>Curfew</span><span class="show-end-value" id="curfewDisplay">&mdash;</span>
+        </div>
+        <div class="show-end-item" id="expectedEndItem" hidden>
+          <span>Expected end of show</span><span class="show-end-value" id="expectedEndDisplay">&mdash;</span>
+        </div>
+      </div>
+
       <div class="set-time-label" id="setTimeLabel">Set countdown time</div>
       <div class="set-time-row" id="setTimeRow">
         <input id="hInput" type="number" min="0" max="23" value="0" aria-label="Hours">
@@ -1338,6 +1354,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     showCurfew: document.getElementById('showCurfew'),
     endClockDial: document.getElementById('endClockDial'),
     endClockLabel: document.getElementById('endClockLabel'),
+    showEndRow: document.getElementById('showEndRow'),
+    curfewItem: document.getElementById('curfewItem'),
+    curfewDisplay: document.getElementById('curfewDisplay'),
+    expectedEndItem: document.getElementById('expectedEndItem'),
+    expectedEndDisplay: document.getElementById('expectedEndDisplay'),
     scaleSlider: document.getElementById('scaleSlider'),
     scaleValue: document.getElementById('scaleValue'),
     scaleResetBtn: document.getElementById('scaleResetBtn'),
@@ -3972,6 +3993,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     });
 
     updateNextUpLine();
+    updateShowEndRow();
   }
 
   // Inline full-width editor for a cue's Song Lyrics / Autocue, expanded
@@ -4990,6 +5012,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
 
     updateEndClock();
+    updateShowEndRow();
     updateScrubSlider();
     updateStopFlashUI();
   }
@@ -5023,6 +5046,74 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     } else {
       el.endClockLabel.textContent = 'Ended at ' + fmtClock(endDate);
     }
+  }
+
+  /* ---------------- Curfew / expected end of show ----------------
+     "Expected end of show" projects when the whole running order would
+     finish if every cue still to come ran back-to-back from here, anchored
+     to the CURRENTLY LOADED cue's actual remaining time (not its full
+     duration) so it tracks reality as the show runs long or short, then
+     chains forward through the rest of the lineup's planned durations.
+     Recomputed on every tick/state change, so it moves the moment the SM
+     adds or takes off time (+/-, Set, loading a different cue) -- it does
+     NOT drift just from time passing, since "now" advancing and "remaining"
+     shrinking cancel out. Shown next to Curfew (set on the Setup page) so
+     it's obvious at a glance whether the show is trending over or under. */
+  function computeExpectedShowEndMs(){
+    if(!cueList.length) return null;
+    var now = Date.now();
+    var curIdx = currentCueId ? findCueIndex(currentCueId) : -1;
+    var endMs, fromIdx;
+    if(curIdx >= 0){
+      var remMs;
+      if(isFreeRunUp()){
+        if(!(upAlertAt > 0)) return null; // open-ended count-up cue -- no projectable end
+        var elapsedUp = Math.abs(remaining);
+        remMs = Math.max(0, upAlertAt - elapsedUp) * 1000;
+      } else {
+        remMs = Math.max(0, remaining) * 1000;
+      }
+      endMs = now + remMs;
+      fromIdx = curIdx + 1;
+    } else {
+      // Nothing loaded yet (before the show starts, or back to manual
+      // between cues) -- project the whole lineup running back-to-back
+      // starting right now.
+      endMs = now;
+      fromIdx = 0;
+    }
+    for(var i = fromIdx; i < cueList.length; i++){
+      endMs += (cueList[i].duration || 0) * 1000;
+    }
+    return endMs;
+  }
+  function curfewDateMs(){
+    var c = el.showCurfew.value;
+    if(!c) return null;
+    var parts = c.split(':');
+    var h = parseInt(parts[0], 10), m = parseInt(parts[1], 10);
+    if(isNaN(h) || isNaN(m)) return null;
+    var d = new Date();
+    d.setHours(h, m, 0, 0);
+    var now = Date.now();
+    // A curfew clock-time that's already hours in the past relative to now
+    // is almost certainly meant for after midnight (e.g. a 00:30 curfew for
+    // a show that started in the evening) -- treat it as tomorrow.
+    if(d.getTime() < now - 6*3600*1000) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
+  function updateShowEndRow(){
+    var curfewMs = curfewDateMs();
+    var expectedMs = computeExpectedShowEndMs();
+    el.curfewItem.hidden = (curfewMs == null);
+    if(curfewMs != null) el.curfewDisplay.textContent = fmtClock(new Date(curfewMs));
+    el.expectedEndItem.hidden = (expectedMs == null);
+    el.expectedEndItem.classList.remove('show-end-late');
+    if(expectedMs != null){
+      el.expectedEndDisplay.textContent = fmtClock(new Date(expectedMs));
+      if(curfewMs != null && expectedMs > curfewMs) el.expectedEndItem.classList.add('show-end-late');
+    }
+    el.showEndRow.hidden = el.curfewItem.hidden && el.expectedEndItem.hidden;
   }
 
   var lastLoadedDuration = 0;
@@ -6557,7 +6648,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   el.showVenue.addEventListener('change', persist);
   el.showDoors.addEventListener('change', persist);
   el.showStartTime.addEventListener('change', function(){ persist(); renderCueList(); });
-  el.showCurfew.addEventListener('change', persist);
+  el.showCurfew.addEventListener('change', function(){ persist(); updateShowEndRow(); });
   el.actName.addEventListener('input', updatePresenter);
   el.autoAdvanceToggle.addEventListener('change', function(){
     el.autoStartToggle.disabled = !el.autoAdvanceToggle.checked;
