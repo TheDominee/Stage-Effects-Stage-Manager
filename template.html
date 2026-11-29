@@ -258,9 +258,11 @@
   .end-clock-text{font-size:13px;color:var(--text-dim);font-weight:600;}
   .end-clock-text span{font-family:var(--mono);color:var(--gold-accent);}
 
-  .show-end-row{display:flex;flex-direction:column;align-items:center;gap:3px;margin:-6px 0 14px;}
+  .show-end-row{display:flex;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:10px;margin:-6px 0 14px;}
   .show-end-row[hidden]{display:none;}
   .show-end-item[hidden]{display:none;}
+  .show-end-sep[hidden]{display:none;}
+  .show-end-sep{color:var(--text-dim);opacity:.5;}
   .show-end-item{font-size:12px;color:var(--text-dim);font-weight:600;display:flex;gap:6px;align-items:baseline;}
   .show-end-item .show-end-value{font-family:var(--mono);color:var(--gold-accent);font-size:13px;}
   .show-end-warn-icon{font-size:13px;}
@@ -403,6 +405,9 @@
     border-radius:0;padding:5px 8px;font-family:var(--mono);
   }
   .show-meta-row input[type=text]{ width:150px; font-family:inherit; }
+  .show-meta-row input.time24-input{
+    width:72px; font-family:var(--mono); text-align:center; letter-spacing:1px;
+  }
   .cue-add-row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center;}
   .custom-kind-chip{display:inline-flex;align-items:center;gap:0;}
   .custom-kind-add{border-radius:0;}
@@ -624,6 +629,7 @@
   .crew-chat-msg{max-width:85%;padding:6px 22px 6px 9px;border-radius:8px;font-size:12.5px;line-height:1.35;word-wrap:break-word;position:relative;}
   .crew-chat-msg .ccm-from{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;opacity:.75;margin-bottom:2px;}
   .crew-chat-msg .ccm-cue{font-weight:400;text-transform:none;letter-spacing:0;opacity:.85;}
+  .crew-chat-msg .ccm-private{font-weight:700;text-transform:none;letter-spacing:0;color:var(--gold-accent);opacity:1;}
   .crew-chat-msg.ccm-sm{align-self:flex-end;background:var(--warn-chip);color:var(--gold-accent);}
   .crew-chat-msg.ccm-crew{align-self:flex-start;background:var(--overlay-hover);color:var(--text);}
   .crew-chat-msg .ccm-del{position:absolute;top:2px;right:4px;background:none;border:none;color:inherit;opacity:.5;font-size:12px;cursor:pointer;padding:2px 4px;line-height:1;}
@@ -836,12 +842,13 @@
       </div>
 
       <div class="show-end-row" id="showEndRow" hidden>
-        <div class="show-end-item" id="curfewItem" hidden>
-          <span>Curfew</span><span class="show-end-value" id="curfewDisplay">&mdash;</span>
-        </div>
         <div class="show-end-item" id="expectedEndItem" hidden>
           <span class="show-end-warn-icon" id="expectedEndWarnIcon" hidden>&#9888;&#65039;</span>
           <span>Expected end of show</span><span class="show-end-value" id="expectedEndDisplay">&mdash;</span>
+        </div>
+        <div class="show-end-sep" id="showEndSep" hidden>&middot;</div>
+        <div class="show-end-item" id="curfewItem" hidden>
+          <span>Curfew</span><span class="show-end-value" id="curfewDisplay">&mdash;</span>
         </div>
       </div>
 
@@ -954,13 +961,13 @@
             <input type="text" id="showVenue" maxlength="80" spellcheck="false" placeholder="e.g. Sun Arena">
           </label>
           <label>Doors
-            <input type="time" id="showDoors">
+            <input type="text" id="showDoors" class="time24-input" inputmode="numeric" autocomplete="off" placeholder="HH:MM" maxlength="5">
           </label>
           <label>Show start time
-            <input type="time" id="showStartTime">
+            <input type="text" id="showStartTime" class="time24-input" inputmode="numeric" autocomplete="off" placeholder="HH:MM" maxlength="5">
           </label>
           <label>Curfew
-            <input type="time" id="showCurfew">
+            <input type="text" id="showCurfew" class="time24-input" inputmode="numeric" autocomplete="off" placeholder="HH:MM" maxlength="5">
           </label>
         </div>
       </section>
@@ -1358,6 +1365,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     endClockDial: document.getElementById('endClockDial'),
     endClockLabel: document.getElementById('endClockLabel'),
     showEndRow: document.getElementById('showEndRow'),
+    showEndSep: document.getElementById('showEndSep'),
     curfewItem: document.getElementById('curfewItem'),
     curfewDisplay: document.getElementById('curfewDisplay'),
     expectedEndItem: document.getElementById('expectedEndItem'),
@@ -2469,8 +2477,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         var cls = m.from === 'sm' ? 'ccm-sm' : 'ccm-crew';
         var who = m.from === 'sm' ? 'You' : (m.fromLabel || 'Crew');
         var cueTag = m.cueName ? ' <span class="ccm-cue">&middot; '+escapeHtml(m.cueName)+'</span>' : '';
+        // Private (@-addressed) messages still show here -- the Stage Manager
+        // sees every Crew Chat message regardless of who it's aimed at, for
+        // oversight -- but are tagged so it's clear at a glance this one is
+        // hidden from everyone else except the sender and the named crew member.
+        var privTag = m.to ? ' <span class="ccm-private">&#128274; to '+escapeHtml(m.to)+'</span>' : '';
         var imgHtml = m.image ? '<img class="ccm-img" src="'+m.image+'" alt="Photo">' : '';
-        return '<div class="crew-chat-msg '+cls+'" data-id="'+escapeHtml(id)+'"><span class="ccm-from">'+escapeHtml(who)+cueTag+'</span>'+escapeHtml(m.text||'')+imgHtml+'<button class="ccm-del" type="button" title="Delete this message">&#10005;</button></div>';
+        return '<div class="crew-chat-msg '+cls+'" data-id="'+escapeHtml(id)+'"><span class="ccm-from">'+escapeHtml(who)+cueTag+privTag+'</span>'+escapeHtml(m.text||'')+imgHtml+'<button class="ccm-del" type="button" title="Delete this message">&#10005;</button></div>';
       }).join('');
       if(atBottom || ids.length !== crewChatRenderedCount) el.crewChatLog.scrollTop = el.crewChatLog.scrollHeight;
     }
@@ -2600,6 +2613,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     el.crewChatInput.value = '';
     crewMentionPicker.hide();
     var body = { from: 'sm', fromLabel: 'Stage Manager', text: text.slice(0,300), cueName: el.actName.value || '', ts: Date.now() };
+    var mentionTo = extractMentionTarget(text, crewRoster);
+    if(mentionTo) body.to = mentionTo;
     if(imageDataUrl) body.image = imageDataUrl;
     fetch(base + '/' + id + '.json', {
       method: 'PUT',
@@ -2630,6 +2645,29 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       };
       reader.readAsDataURL(file);
     });
+  }
+  // Turns a typed "@Name" into a structured private-message target: looks
+  // for "@" + one of the roster's names (longest names checked first, so
+  // "@Sound Tech" matches before the shorter "@Sound" would), immediately
+  // followed by a word boundary (space/punctuation/end of string) so
+  // "@Soundperson" never matches a roster entry of "Sound". Returns the
+  // exact roster name (for the message's "to" field) or null if the typed
+  // text doesn't address anyone recognized right now. The mention stays
+  // in the message's own text too (so it still reads naturally) -- this is
+  // purely extra metadata used to decide who else gets to see the message.
+  function extractMentionTarget(text, roster){
+    if(!text || !roster || !roster.length) return null;
+    var names = roster.slice().sort(function(a,b){ return b.length - a.length; });
+    for(var i=0;i<names.length;i++){
+      var name = names[i];
+      if(!name) continue;
+      var idx = text.indexOf('@' + name);
+      if(idx === -1) continue;
+      var after = text.charAt(idx + 1 + name.length);
+      if(after && /\S/.test(after)) continue;
+      return name;
+    }
+    return null;
   }
   // "@" mention picker — typing "@" (optionally followed by a few letters)
   // pops a list of crew currently connected on the Crew page (sourced from
@@ -5132,6 +5170,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       }
     }
     el.showEndRow.hidden = el.curfewItem.hidden && el.expectedEndItem.hidden;
+    el.showEndSep.hidden = el.curfewItem.hidden || el.expectedEndItem.hidden;
   }
 
   var lastLoadedDuration = 0;
@@ -5468,6 +5507,15 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     '#nextLine .next-type.nt-manual{color:var(--p-man-text);}'+
     '#overrunTag{margin-top:10px;font-size:22px;font-weight:700;letter-spacing:4px;color:#fff;text-transform:uppercase;opacity:0;}'+
     '#overrunTag.show{opacity:1;}'+
+    // Curfew-reached banner: a fixed top bar that appears on top of whatever
+    // else is on screen (normal countdown OR a custom message overlay) once
+    // real wall-clock time passes the Curfew set in Show Details while a cue
+    // is still armed -- flashes to make sure it isn't missed from a distance.
+    '#curfewAlert{display:none;position:fixed;top:0;left:0;right:0;z-index:6;padding:16px 20px;text-align:center;'+
+      'font-family:"Big Shoulders Display","Archivo",sans-serif;font-size:min(4.5vw,34px);font-weight:800;'+
+      'letter-spacing:3px;text-transform:uppercase;color:#fff;background:#B3271A;'+
+      'box-shadow:0 2px 14px rgba(0,0,0,.5);animation:curfewFlash 1s steps(2,jump-none) infinite;}'+
+    '@keyframes curfewFlash{0%,100%{opacity:1;}50%{opacity:.5;}}'+
     '@keyframes flashRed{0%,100%{background-color:#000000;}50%{background-color:#ff1a1a;}}'+
     '#stage.alarm{animation:flashRed .9s steps(2,jump-none) infinite;}'+
     '#stage.alarm #actName, #stage.alarm #countdown, #stage.alarm #nextLine, #stage.alarm #showLabel{color:#fff !important;text-shadow:0 2px 6px rgba(0,0,0,.6);}'+
@@ -5546,6 +5594,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     '#autocuePanel.ac-l4 .ac-giant-line.ac-current.ac-heading{color:var(--p-gold);font-size:calc(44px * var(--cd-scale, 1));}'+
     '</style></head><body>'+
     '<div id="stage">'+
+      '<div id="curfewAlert">&#9888;&#65039; Curfew Reached</div>'+
       '<div id="logoCorner"><img src="'+(presenterTheme === 'light' ? LOGO_SRC_LIGHT : LOGO_SRC_DARK)+'" alt="{{BRAND_TITLE}}"></div>'+
       '<div id="clock">--:--:--</div>'+
       '<button id="presenterThemeToggle" title="Switch day/night display">'+(presenterTheme==='light' ? '&#127769;' : '&#9728;')+'</button>'+
@@ -5689,6 +5738,17 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     var d;
     try{ d = presenterWin.document; }catch(e){ return; }
     if(!d || !d.getElementById('countdown')) return;
+
+    // Curfew-reached banner -- shown on top of whatever else is on screen
+    // (normal countdown or a custom message) the moment real time passes
+    // Curfew while a cue is still armed, independent of messageMode so it
+    // never gets hidden behind a manually-sent message.
+    var curfewAlertEl = d.getElementById('curfewAlert');
+    if(curfewAlertEl){
+      var curfewMsPres = curfewDateMs();
+      var pastCurfew = curfewMsPres != null && Date.now() >= curfewMsPres && timerArmed();
+      curfewAlertEl.style.display = pastCurfew ? 'block' : 'none';
+    }
 
     d.getElementById('clock').textContent = nowClockStr();
     d.getElementById('showLabel').textContent = el.showName.value || '';
@@ -6666,6 +6726,35 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   document.querySelectorAll('[data-preset]').forEach(function(btn){
     btn.addEventListener('click', function(){ sendMessageToDisplay(btn.getAttribute('data-preset')); });
   });
+  // Plain-text "HH:MM" 24-hour mask for Doors/Show start/Curfew -- a native
+  // <input type="time"> renders AM/PM or 24h purely based on the browser's
+  // own locale (its lang attribute is ignored by Chrome for this), so a
+  // guaranteed 24-hour display has to be a masked text field instead.
+  function attachTime24Mask(inputEl){
+    if(!inputEl) return;
+    inputEl.addEventListener('input', function(){
+      var digits = inputEl.value.replace(/\D/g, '').slice(0, 4);
+      inputEl.value = digits.length > 2 ? (digits.slice(0, 2) + ':' + digits.slice(2)) : digits;
+    });
+    inputEl.addEventListener('blur', function(){
+      var raw = inputEl.value;
+      if(!raw) return;
+      var parts = raw.split(':');
+      var hh = parseInt(parts[0], 10); if(isNaN(hh)) hh = 0;
+      var mm = parts.length > 1 ? parseInt(parts[1], 10) : 0; if(isNaN(mm)) mm = 0;
+      hh = Math.min(23, Math.max(0, hh));
+      mm = Math.min(59, Math.max(0, mm));
+      var finalVal = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+      if(inputEl.value !== finalVal){
+        inputEl.value = finalVal;
+        inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+  }
+  attachTime24Mask(el.showDoors);
+  attachTime24Mask(el.showStartTime);
+  attachTime24Mask(el.showCurfew);
+
   el.showName.addEventListener('change', function(){ persist(); updatePresenter(); });
   el.showVenue.addEventListener('change', persist);
   el.showDoors.addEventListener('change', persist);
