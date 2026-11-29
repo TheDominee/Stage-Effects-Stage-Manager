@@ -81,10 +81,12 @@
   #overrunTag.show{opacity:1;}
   #nextLine{margin-top:26px;font-size:20px;color:var(--dim);letter-spacing:.5px;display:none;text-align:center;padding:0 40px;max-width:90vw;}
   #nextLine b{color:var(--gold-2);font-weight:700;}
-  #nextLine .next-type{font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-right:4px;}
-  #nextLine .next-type.nt-performance{color:var(--perf-text);}
-  #nextLine .next-type.nt-changeover{color:var(--chg-text);}
-  #nextLine .next-type.nt-manual{color:var(--man-text);}
+  /* The cue's NAME is what's shown here (not its type) -- these just keep a
+     quiet, type-based color cue on the name itself, carried over from when
+     a separate "TYPE:" word used to sit in front of it. */
+  #nextLine b#nextName.nt-performance{color:var(--perf-text);}
+  #nextLine b#nextName.nt-changeover{color:var(--chg-text);}
+  #nextLine b#nextName.nt-manual{color:var(--man-text);}
 
   /* Compact mode: a short viewport (a phone rotated to landscape) doesn't have
      room for the normal spacing between the show name, badge, act name and
@@ -480,7 +482,7 @@
   <div id="actName"></div>
   <div id="countdown">00:00:00</div>
   <div id="overrunTag">OVERRUN</div>
-  <div id="nextLine">NEXT &nbsp;&mdash;&nbsp; <span id="nextType" class="next-type"></span> <b id="nextName"></b> <span id="nextDur"></span></div>
+  <div id="nextLine">NEXT &nbsp;&mdash;&nbsp; <b id="nextName"></b> <span id="nextDur"></span></div>
   <div id="idleMsg">Waiting for broadcast&hellip;</div>
   <div id="messageOverlay">
     <div id="messageText"></div>
@@ -612,7 +614,6 @@
     countdown: document.getElementById('countdown'),
     overrunTag: document.getElementById('overrunTag'),
     nextLine: document.getElementById('nextLine'),
-    nextType: document.getElementById('nextType'),
     nextName: document.getElementById('nextName'),
     nextDur: document.getElementById('nextDur'),
     idleMsg: document.getElementById('idleMsg'),
@@ -866,29 +867,41 @@
   // exact roster name (for the message's "to" field) or null. The mention
   // stays in the message's own text too (so it still reads naturally) --
   // this is purely extra metadata used to decide who else gets to see it.
-  function extractMentionTarget(text, roster){
-    if(!text || !roster || !roster.length) return null;
-    var names = roster.slice().sort(function(a,b){ return b.length - a.length; });
-    for(var i=0;i<names.length;i++){
-      var name = names[i];
-      if(!name) continue;
-      var idx = text.indexOf('@' + name);
+  function extractMentionTarget(text, people, groups){
+    if(!text) return null;
+    var candidates = (people||[]).map(function(n){ return {name:n, isGroup:false}; })
+      .concat((groups||[]).map(function(n){ return {name:n, isGroup:true}; }));
+    if(!candidates.length) return null;
+    candidates.sort(function(a,b){ return b.name.length - a.name.length; });
+    for(var i=0;i<candidates.length;i++){
+      var c = candidates[i];
+      if(!c.name) continue;
+      var idx = text.indexOf('@' + c.name);
       if(idx === -1) continue;
-      var after = text.charAt(idx + 1 + name.length);
+      var after = text.charAt(idx + 1 + c.name.length);
       if(after && /\S/.test(after)) continue;
-      return name;
+      return c;
     }
     return null;
   }
-  // A message addressed "@Name" (m.to set) is hidden from this chat log on
-  // every device except the sender and the one person it's addressed to --
-  // the Stage Manager still sees it (their own control panel never filters),
-  // same chat window either way, just fewer people see that one line.
+  // A message addressed "@Name" (m.to set) or "@GroupName" (m.toGroup set) is
+  // hidden from this chat log on every device except the sender and whoever
+  // it's addressed to -- a named person, or every current member of a named
+  // Talk Group (membership is re-checked live, so a later roster/group change
+  // is reflected immediately). The Stage Manager still sees everything
+  // (their own control panel never filters), same chat window either way,
+  // just fewer people see that one line.
   function isMsgVisibleToMe(id, m){
-    if(!m || !m.to) return true;
+    if(!m) return true;
     if(ownSentMsgIds[id]) return true;
+    if(!m.to && !m.toGroup) return true;
     var myName = (loadJSON('sm_crew_name','') || '').toString().trim();
-    return !!myName && m.to === myName;
+    if(!myName) return false;
+    if(m.to) return m.to === myName;
+    var gid = findVoiceGroupIdByName(m.toGroup);
+    if(!gid) return false;
+    var members = (voiceGroups[gid] && voiceGroups[gid].members) || [];
+    return members.indexOf(myName) !== -1;
   }
 
   function sendChatMessage(imageDataUrl){
@@ -903,8 +916,8 @@
     if(crewMentionPicker) crewMentionPicker.hide();
     var url = dbUrl.replace(/\/+$/,'') + '/broadcasts/' + encodeURIComponent(roomId) + '/crewMsgs/' + id + '.json';
     var body = { from: 'crew', fromLabel: label, text: text.slice(0,300), cueName: (lastPayload && lastPayload.actName) || '', ts: Date.now() };
-    var mentionTo = extractMentionTarget(text, otherCrewRoster);
-    if(mentionTo) body.to = mentionTo;
+    var mention = extractMentionTarget(text, otherCrewRoster, voiceGroupNames());
+    if(mention){ if(mention.isGroup) body.toGroup = mention.name; else body.to = mention.name; }
     if(imageDataUrl) body.image = imageDataUrl;
     fetch(url, {
       method: 'PUT',
@@ -1070,7 +1083,8 @@
         // Only visible here at all once isMsgVisibleToMe passed, so this is
         // either my own sent whisper (say who it went to) or one addressed
         // to me (just flag it as private -- I already know it's for me).
-        var privTag = m.to ? (' <span class="chat-private">&#128274; ' + (ownSentMsgIds[id] ? ('to ' + escapeHtml(m.to)) : 'Private') + '</span>') : '';
+        var privTarget = m.to || m.toGroup;
+        var privTag = privTarget ? (' <span class="chat-private">&#128274; ' + (ownSentMsgIds[id] ? ('to ' + escapeHtml(privTarget) + (m.toGroup ? ' (group)' : '')) : 'Private') + '</span>') : '';
         var imgHtml = m.image ? '<img class="chat-img" src="'+m.image+'" alt="Photo">' : '';
         var delHtml = ownSentMsgIds[id] ? '<button class="cm-del" type="button" title="Delete your message">&#10005;</button>' : '';
         return '<div class="chat-msg '+cls+'" data-id="'+escapeHtml(id)+'"><span class="chat-from">'+escapeHtml(who)+cueTag+privTag+'</span>'+escapeHtml(m.text||'')+imgHtml+delHtml+'</div>';
@@ -1204,7 +1218,7 @@
       saveJSON('sm_crew_name', el.chatNameInput.value.trim().slice(0,40));
       sendHeartbeat();
     });
-    crewMentionPicker = createMentionPicker(el.chatMsgInput, el.chatMentionDropdown, function(){ return otherCrewRoster; });
+    crewMentionPicker = createMentionPicker(el.chatMsgInput, el.chatMentionDropdown, function(){ return otherCrewRoster.concat(voiceGroupNames()); });
     el.chatSendBtn.addEventListener('click', function(){ sendChatMessage(); });
     el.chatMsgInput.addEventListener('keydown', function(e){
       if(crewMentionPicker.handleKeydown(e)) return;
@@ -1609,6 +1623,21 @@
   function voiceGroupsUrl(){
     if(!dbUrl || !roomId) return '';
     return dbUrl.replace(/\/+$/,'') + '/broadcasts/' + encodeURIComponent(roomId) + '/voiceGroups.json';
+  }
+  // Flat list of this room's Talk Group names -- used so "@" in Crew Chat can
+  // address a whole group (e.g. "@Lighting"), not just one named person.
+  function voiceGroupNames(){
+    return voiceGroupsOrder.map(function(id){ return (voiceGroups[id] && voiceGroups[id].name) || ''; }).filter(Boolean);
+  }
+  // Looks up a Talk Group's id by its current display name (exact match) --
+  // used to resolve a "@GroupName"-addressed message's membership list at
+  // filter time, so a later rename/membership edit is reflected live.
+  function findVoiceGroupIdByName(name){
+    for(var i=0;i<voiceGroupsOrder.length;i++){
+      var id = voiceGroupsOrder[i];
+      if(voiceGroups[id] && voiceGroups[id].name === name) return id;
+    }
+    return null;
   }
   function genGroupId(){
     return 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
@@ -2451,28 +2480,22 @@
   }
   // ===== SYNC BLOCK END =====
 
-  function nextTypeLabel(type, customLabel){
-    if(type === 'changeover') return 'Changeover';
-    if(type === 'performance') return 'Performance';
-    if(isCustomType(type)) return customLabel || 'Custom';
-    return 'Manual';
-  }
-
   function updateNextLine(){
     var name = lastPayload && lastPayload.nextName;
     if(!name){
       el.nextLine.style.display = 'none';
       return;
     }
+    // Shows the NEXT cue's NAME (not its type) -- a quiet type-based color
+    // on the name itself is all that's kept of the type.
     var type = lastPayload.nextType || 'manual';
-    el.nextType.className = 'next-type';
+    el.nextName.className = '';
     if(isCustomType(type)){
-      el.nextType.style.color = lastPayload.nextTypeColor || '#8890a8';
+      el.nextName.style.color = lastPayload.nextTypeColor || '#8890a8';
     } else {
-      el.nextType.style.color = '';
-      el.nextType.classList.add('nt-' + type);
+      el.nextName.style.color = '';
+      el.nextName.classList.add('nt-' + type);
     }
-    el.nextType.textContent = nextTypeLabel(type, lastPayload.nextTypeLabel) + ':';
     el.nextName.textContent = name;
     el.nextDur.textContent = (lastPayload.nextDuration != null) ? ('(' + fmt(lastPayload.nextDuration) + ')') : '';
     el.nextLine.style.display = 'block';

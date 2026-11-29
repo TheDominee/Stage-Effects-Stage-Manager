@@ -2481,7 +2481,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         // sees every Crew Chat message regardless of who it's aimed at, for
         // oversight -- but are tagged so it's clear at a glance this one is
         // hidden from everyone else except the sender and the named crew member.
-        var privTag = m.to ? ' <span class="ccm-private">&#128274; to '+escapeHtml(m.to)+'</span>' : '';
+        var privTag = m.to ? ' <span class="ccm-private">&#128274; to '+escapeHtml(m.to)+'</span>' :
+          (m.toGroup ? ' <span class="ccm-private">&#128274; to '+escapeHtml(m.toGroup)+' (group)</span>' : '');
         var imgHtml = m.image ? '<img class="ccm-img" src="'+m.image+'" alt="Photo">' : '';
         return '<div class="crew-chat-msg '+cls+'" data-id="'+escapeHtml(id)+'"><span class="ccm-from">'+escapeHtml(who)+cueTag+privTag+'</span>'+escapeHtml(m.text||'')+imgHtml+'<button class="ccm-del" type="button" title="Delete this message">&#10005;</button></div>';
       }).join('');
@@ -2613,8 +2614,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     el.crewChatInput.value = '';
     crewMentionPicker.hide();
     var body = { from: 'sm', fromLabel: 'Stage Manager', text: text.slice(0,300), cueName: el.actName.value || '', ts: Date.now() };
-    var mentionTo = extractMentionTarget(text, crewRoster);
-    if(mentionTo) body.to = mentionTo;
+    var mention = extractMentionTarget(text, crewRoster, voiceGroupNames());
+    if(mention){ if(mention.isGroup) body.toGroup = mention.name; else body.to = mention.name; }
     if(imageDataUrl) body.image = imageDataUrl;
     fetch(base + '/' + id + '.json', {
       method: 'PUT',
@@ -2655,17 +2656,20 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   // text doesn't address anyone recognized right now. The mention stays
   // in the message's own text too (so it still reads naturally) -- this is
   // purely extra metadata used to decide who else gets to see the message.
-  function extractMentionTarget(text, roster){
-    if(!text || !roster || !roster.length) return null;
-    var names = roster.slice().sort(function(a,b){ return b.length - a.length; });
-    for(var i=0;i<names.length;i++){
-      var name = names[i];
-      if(!name) continue;
-      var idx = text.indexOf('@' + name);
+  function extractMentionTarget(text, people, groups){
+    if(!text) return null;
+    var candidates = (people||[]).map(function(n){ return {name:n, isGroup:false}; })
+      .concat((groups||[]).map(function(n){ return {name:n, isGroup:true}; }));
+    if(!candidates.length) return null;
+    candidates.sort(function(a,b){ return b.name.length - a.name.length; });
+    for(var i=0;i<candidates.length;i++){
+      var c = candidates[i];
+      if(!c.name) continue;
+      var idx = text.indexOf('@' + c.name);
       if(idx === -1) continue;
-      var after = text.charAt(idx + 1 + name.length);
+      var after = text.charAt(idx + 1 + c.name.length);
       if(after && /\S/.test(after)) continue;
-      return name;
+      return c;
     }
     return null;
   }
@@ -2747,7 +2751,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       }
     };
   }
-  var crewMentionPicker = createMentionPicker(el.crewChatInput, el.crewMentionDropdown, function(){ return crewRoster; });
+  var crewMentionPicker = createMentionPicker(el.crewChatInput, el.crewMentionDropdown, function(){ return crewRoster.concat(voiceGroupNames()); });
   el.crewChatSendBtn.addEventListener('click', function(){ sendCrewChatMsg(); });
   el.crewChatInput.addEventListener('keydown', function(e){
     if(crewMentionPicker.handleKeydown(e)) return;
@@ -3168,6 +3172,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
   function genGroupId(){
     return 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+  }
+  // Flat list of this room's Talk Group names -- used so "@" in Crew Chat can
+  // address a whole group (e.g. "@Lighting"), not just one named person.
+  function voiceGroupNames(){
+    return voiceGroupsOrder.map(function(id){ return (voiceGroups[id] && voiceGroups[id].name) || ''; }).filter(Boolean);
   }
   // Talk Groups now read/write BOTH backends too (same reasoning as the
   // voice signaling above) -- otherwise a group the SM creates would be
@@ -5063,13 +5072,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   function updateEndClock(){
     var armed = timerArmed();
     var now = new Date();
-    var curIdxEC = currentCueId ? findCueIndex(currentCueId) : -1;
-    var curCueEC = curIdxEC >= 0 ? cueList[curIdxEC] : null;
-    // "Act ends at..." / "Changeover ends at..." instead of a bare "Ends
-    // at..." -- so it's clear at a glance WHAT is about to end, not just
-    // when, reusing the same type-label wording as the Extended Display
-    // ("performance" cues read as "Act" there too, see presenterTypeLabel).
-    var endTypeLabel = presenterTypeLabel(curCueEC ? curCueEC.type : null, curCueEC);
+    // "<Name> ends at..." instead of a bare "Ends at..." -- so it's clear at
+    // a glance WHAT is about to end, not just when. Uses the cue/segment's
+    // own NAME (el.actName.value, kept in sync whenever a cue is loaded, and
+    // defaulted to "Untitled Segment" for a plain manual countdown) rather
+    // than its type.
+    var endTypeLabel = el.actName.value || 'Timer';
     if(isFreeRunUp()){
       el.endClockDial.innerHTML = endClockSVG(now, now, false);
       if(upAlertAt > 0){
@@ -5501,10 +5509,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     '#countdown{font-family:"JetBrains Mono","SF Mono","Consolas",monospace;font-size:calc(min(26vw,300px) * var(--cd-scale, 1));font-weight:700;letter-spacing:6px;color:var(--p-text);line-height:.88;font-variant-numeric:tabular-nums;transition:font-size .15s ease,color .4s linear;}'+
     '#nextLine{margin-top:26px;font-size:24px;color:var(--p-dim);letter-spacing:.5px;}'+
     '#nextLine b{color:var(--p-gold);font-weight:700;}'+
-    '#nextLine .next-type{font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-right:4px;}'+
-    '#nextLine .next-type.nt-performance{color:var(--p-perf-text);}'+
-    '#nextLine .next-type.nt-changeover{color:var(--p-chg-text);}'+
-    '#nextLine .next-type.nt-manual{color:var(--p-man-text);}'+
+    '#nextLine b.nt-performance{color:var(--p-perf-text);}'+
+    '#nextLine b.nt-changeover{color:var(--p-chg-text);}'+
+    '#nextLine b.nt-manual{color:var(--p-man-text);}'+
     '#overrunTag{margin-top:10px;font-size:22px;font-weight:700;letter-spacing:4px;color:#fff;text-transform:uppercase;opacity:0;}'+
     '#overrunTag.show{opacity:1;}'+
     // Curfew-reached banner: a fixed top bar that appears on top of whatever
@@ -5907,10 +5914,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       nextC = cueList[0];
     }
     if(nextC){
-      var nextLabel = presenterTypeLabel(nextC.type, nextC);
+      // Shows the NEXT cue's NAME (not its type) -- a quiet type-based color
+      // on the name itself is all that's kept of the type.
       var nextTypeClass = isCustomType(nextC.type) ? '' : ('nt-' + nextC.type);
       var nextTypeStyle = isCustomType(nextC.type) ? (' style="color:'+(nextC.kindColor || '#8890a8')+';"') : '';
-      d.getElementById('nextLine').innerHTML = 'NEXT &nbsp;—&nbsp; <span class="next-type '+nextTypeClass+'"'+nextTypeStyle+'>'+escapeHtml(nextLabel)+':</span> <b>'+escapeHtml(nextC.name)+'</b> &nbsp;('+fmt(nextC.duration)+')';
+      d.getElementById('nextLine').innerHTML = 'NEXT &nbsp;—&nbsp; <b class="'+nextTypeClass+'"'+nextTypeStyle+'>'+escapeHtml(nextC.name)+'</b> &nbsp;('+fmt(nextC.duration)+')';
     } else {
       d.getElementById('nextLine').innerHTML = '';
     }
