@@ -182,6 +182,7 @@
   #chatPanel{position:fixed;bottom:calc(var(--voicebar-h) + 14px);left:26px;width:320px;max-width:calc(100vw - 40px);max-height:50vh;
     background:rgba(19,31,27,.97);border:1px solid rgba(128,128,128,.3);border-radius:0;box-shadow:0 8px 30px rgba(0,0,0,.4);
     display:none;flex-direction:column;overflow:hidden;z-index:20;}
+  @supports (max-height: 50dvh){ #chatPanel{max-height:50dvh;} }
   html[data-theme="light"] #chatPanel{background:rgba(242,244,239,.98);}
   #chatPanel.open{display:flex;}
   #chatHeader{padding:10px 14px;border-bottom:1px solid rgba(128,128,128,.25);display:flex;align-items:center;justify-content:space-between;
@@ -394,6 +395,12 @@
   #lineupPanel{position:fixed;top:50%;left:0;transform:translateY(-50%);width:215px;max-width:calc(100vw - 40px);max-height:66vh;
     background:rgba(19,31,27,.97);border:1px solid rgba(128,128,128,.3);border-left:none;border-radius:0 10px 10px 0;
     box-shadow:0 8px 30px rgba(0,0,0,.4);display:none;flex-direction:column;overflow:hidden;z-index:19;}
+  /* 100vh on mobile Safari is measured with the browser's toolbars hidden,
+     so the panel can end up taller than the space actually visible with the
+     address bar showing -- dvh tracks the real visible height instead.
+     Older browsers that don't understand dvh just ignore this line and keep
+     the vh value above. */
+  @supports (max-height: 66dvh){ #lineupPanel{max-height:66dvh;} }
   html[data-theme="light"] #lineupPanel{background:rgba(242,244,239,.98);}
   #lineupPanel.open{display:flex;}
   #lineupHeader{padding:9px 12px;border-bottom:1px solid rgba(128,128,128,.25);display:flex;align-items:center;justify-content:space-between;gap:8px;
@@ -401,7 +408,14 @@
   #lineupHeader span{flex:1;}
   #lineupHeader button{background:none;border:none;color:var(--dim);font-size:16px;cursor:pointer;padding:2px 6px;line-height:1;}
   #lineupHeader button:hover{color:var(--gold);}
-  #lineupList{overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:2px;}
+  /* flex:1 1 auto + min-height:0 is what actually makes this list shrink to
+     the space left over in the panel and scroll internally -- without
+     min-height:0 a flex item's default "auto" minimum is its full content
+     height, so a long running order was pushing #lineupFooter (Curfew /
+     Expected end) out past the panel's own max-height, where it silently
+     got clipped by overflow:hidden instead of staying pinned and visible. */
+  #lineupList{overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-height:0;}
+  #lineupFooter{flex:none;}
   .lu-row{display:flex;flex-direction:column;gap:1px;padding:4px 6px;border-radius:5px;font-size:11px;line-height:1.3;color:var(--dim);}
   .lu-row-main{display:flex;align-items:baseline;gap:6px;}
   .lu-row .lu-num{flex:none;opacity:.55;font-variant-numeric:tabular-nums;width:1.3em;text-align:right;}
@@ -434,6 +448,7 @@
   #voiceGroupsPanel{position:fixed;bottom:calc(var(--voicebar-h) + 72px);right:26px;width:320px;max-width:calc(100vw - 40px);max-height:50vh;
     background:rgba(19,31,27,.97);border:1px solid rgba(128,128,128,.3);border-radius:0;box-shadow:0 8px 30px rgba(0,0,0,.4);
     display:none;flex-direction:column;overflow:hidden;z-index:20;}
+  @supports (max-height: 50dvh){ #voiceGroupsPanel{max-height:50dvh;} }
   html[data-theme="light"] #voiceGroupsPanel{background:rgba(242,244,239,.98);}
   #voiceGroupsPanel.open{display:flex;}
   #voiceGroupsHeader{padding:10px 14px;border-bottom:1px solid rgba(128,128,128,.25);display:flex;align-items:center;justify-content:space-between;gap:8px;
